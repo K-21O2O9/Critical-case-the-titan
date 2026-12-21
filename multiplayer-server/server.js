@@ -4,6 +4,10 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 const PORT = Number(process.env.PORT || 2567);
 const HOST_KEY = String(process.env.TITAN_HOST_KEY || '');
+const ALLOWED_ORIGINS = new Set(
+  (process.env.ALLOWED_ORIGINS || 'https://k210209-studios.online,https://www.k210209-studios.online')
+    .split(',').map(value => value.trim()).filter(Boolean)
+);
 const rooms = new Map();
 const sockets = new Map();
 const MAX_PER_TEAM = 15;
@@ -174,7 +178,16 @@ const httpServer = createServer((req, res) => {
   res.end(JSON.stringify({ error: 'Not found' }));
 });
 
-const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024, perMessageDeflate: false });
+const wss = new WebSocketServer({
+  server: httpServer,
+  maxPayload: 64 * 1024,
+  perMessageDeflate: false,
+  verifyClient(info, callback) {
+    const origin = info.origin;
+    if (!origin || ALLOWED_ORIGINS.has(origin)) return callback(true);
+    return callback(false, 403, 'Origin not allowed');
+  }
+});
 
 function cleanText(value, max = 32) {
   return String(value ?? '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, max);
